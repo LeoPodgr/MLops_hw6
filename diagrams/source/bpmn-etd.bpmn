@@ -1,0 +1,327 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_uber_etd" targetNamespace="https://example.org/uber-eats-etd">
+  <bpmn:message id="Message_DeliveryCompleted" name="Delivery completed event"/>
+  <bpmn:process id="Process_UberEatsETD" name="Uber Eats — предварительный прогноз ETA" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_ETD">
+      <bpmn:lane id="Lane_Customer" name="Клиент и приложение">
+        <bpmn:flowNodeRef>Start_Browse</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RequestETA</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ReceiveETA</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_DisplayETA</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_ResultShown</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Online" name="Контур ETA (online)">
+        <bpmn:flowNodeRef>Task_ValidateRequest</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_RequestValid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Clarify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_RequestDeferred</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_BuildFeatures</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_MLInference</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ModelQuality</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_AcceptPrediction</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Fallback</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_FallbackOK</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_FallbackWindow</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_NoEstimate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Merge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ReturnResult</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Feedback" name="Обратная связь и обучение">
+        <bpmn:flowNodeRef>Start_DeliveryCompleted</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_LinkPredictionActual</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_LabelAvailable</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CreateLabel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_PublishLabel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_UpdateQuality</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_QualitySignal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SkipLabel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_LabelSkipped</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Browse" name="Клиент открыл карточку ресторана"/>
+    <bpmn:userTask id="Task_RequestETA" name="Сформировать запрос ETA: ресторан, корзина, адрес, время"/>
+    <bpmn:userTask id="Task_ReceiveETA" name="Получить ETA или статус"/>
+    <bpmn:userTask id="Task_DisplayETA" name="Показать клиенту время или статус"/>
+    <bpmn:endEvent id="End_ResultShown" name="Результат показан клиенту"/>
+    <bpmn:serviceTask id="Task_ValidateRequest" name="Проверить запрос: адрес, ресторан, корзина"/>
+    <bpmn:exclusiveGateway id="Gateway_RequestValid" name="Запрос валиден?" gatewayDirection="Diverging" default="Flow_05"/>
+    <bpmn:sendTask id="Task_Clarify" name="Запросить уточнение адреса или данных"/>
+    <bpmn:endEvent id="End_RequestDeferred" name="Оценка отложена"/>
+    <bpmn:serviceTask id="Task_BuildFeatures" name="Собрать признаки: приготовление, маршрут, трафик, доступность"/>
+    <bpmn:serviceTask id="Task_MLInference" name="ML: рассчитать ETA: GBDT inference, P50/P80"/>
+    <bpmn:exclusiveGateway id="Gateway_ModelQuality" name="Ответ надёжен?" gatewayDirection="Diverging" default="Flow_10"/>
+    <bpmn:serviceTask id="Task_AcceptPrediction" name="Принять прогноз: prediction_id, model_version"/>
+    <bpmn:serviceTask id="Task_Fallback" name="Запустить fallback: предыдущая модель, затем правила"/>
+    <bpmn:exclusiveGateway id="Gateway_FallbackOK" name="Fallback успешен?" gatewayDirection="Diverging" default="Flow_14"/>
+    <bpmn:serviceTask id="Task_FallbackWindow" name="Сформировать ETA с расширенным интервалом"/>
+    <bpmn:serviceTask id="Task_NoEstimate" name="Вернуть статус: время уточним после подтверждения"/>
+    <bpmn:exclusiveGateway id="Gateway_Merge" name="Объединить результат" gatewayDirection="Converging"/>
+    <bpmn:sendTask id="Task_ReturnResult" name="Передать диапазон ETA или статус в приложение"/>
+    <bpmn:startEvent id="Start_DeliveryCompleted" name="Получено событие delivery_completed">
+      <bpmn:messageEventDefinition id="MessageDef_DeliveryCompleted" messageRef="Message_DeliveryCompleted"/>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_LinkPredictionActual" name="Связать prediction_id с order_id и timestamps"/>
+    <bpmn:exclusiveGateway id="Gateway_LabelAvailable" name="Есть полный label?" gatewayDirection="Diverging" default="Flow_24"/>
+    <bpmn:serviceTask id="Task_CreateLabel" name="Сформировать target: фактическая длительность доставки"/>
+    <bpmn:serviceTask id="Task_PublishLabel" name="Опубликовать label и признаки"/>
+    <bpmn:serviceTask id="Task_UpdateQuality" name="Оценить качество: MAE, bias, coverage, fallback rate"/>
+    <bpmn:endEvent id="End_QualitySignal" name="Сигнал для следующего обучения"/>
+    <bpmn:serviceTask id="Task_SkipLabel" name="Пропустить метку незавершённого заказа"/>
+    <bpmn:endEvent id="End_LabelSkipped" name="Метка не создана"/>
+    <bpmn:sequenceFlow id="Flow_01" sourceRef="Start_Browse" targetRef="Task_RequestETA"/>
+    <bpmn:sequenceFlow id="Flow_02" sourceRef="Task_RequestETA" targetRef="Task_ValidateRequest" name="запрос ETA"/>
+    <bpmn:sequenceFlow id="Flow_03" sourceRef="Task_ValidateRequest" targetRef="Gateway_RequestValid"/>
+    <bpmn:sequenceFlow id="Flow_04" sourceRef="Gateway_RequestValid" targetRef="Task_BuildFeatures" name="да"/>
+    <bpmn:sequenceFlow id="Flow_05" sourceRef="Gateway_RequestValid" targetRef="Task_Clarify" name="нет"/>
+    <bpmn:sequenceFlow id="Flow_06" sourceRef="Task_Clarify" targetRef="End_RequestDeferred"/>
+    <bpmn:sequenceFlow id="Flow_07" sourceRef="Task_BuildFeatures" targetRef="Task_MLInference"/>
+    <bpmn:sequenceFlow id="Flow_08" sourceRef="Task_MLInference" targetRef="Gateway_ModelQuality"/>
+    <bpmn:sequenceFlow id="Flow_09" sourceRef="Gateway_ModelQuality" targetRef="Task_AcceptPrediction" name="да: P80 − P50 ≤ 12 мин"/>
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Gateway_ModelQuality" targetRef="Task_Fallback" name="нет / timeout"/>
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Task_AcceptPrediction" targetRef="Gateway_Merge"/>
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Task_Fallback" targetRef="Gateway_FallbackOK"/>
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Gateway_FallbackOK" targetRef="Task_FallbackWindow" name="да"/>
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Gateway_FallbackOK" targetRef="Task_NoEstimate" name="нет"/>
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Task_FallbackWindow" targetRef="Gateway_Merge"/>
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Task_NoEstimate" targetRef="Gateway_Merge"/>
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Gateway_Merge" targetRef="Task_ReturnResult"/>
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Task_ReturnResult" targetRef="Task_ReceiveETA"/>
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Task_ReceiveETA" targetRef="Task_DisplayETA"/>
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Task_DisplayETA" targetRef="End_ResultShown"/>
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Start_DeliveryCompleted" targetRef="Task_LinkPredictionActual"/>
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Task_LinkPredictionActual" targetRef="Gateway_LabelAvailable"/>
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Gateway_LabelAvailable" targetRef="Task_CreateLabel" name="да"/>
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="Gateway_LabelAvailable" targetRef="Task_SkipLabel" name="нет"/>
+    <bpmn:sequenceFlow id="Flow_25" sourceRef="Task_CreateLabel" targetRef="Task_PublishLabel"/>
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="Task_PublishLabel" targetRef="Task_UpdateQuality"/>
+    <bpmn:sequenceFlow id="Flow_27" sourceRef="Task_UpdateQuality" targetRef="End_QualitySignal"/>
+    <bpmn:sequenceFlow id="Flow_28" sourceRef="Task_SkipLabel" targetRef="End_LabelSkipped"/>
+  </bpmn:process>
+  <bpmn:collaboration id="Collaboration_ETD">
+    <bpmn:participant id="Participant_UberEats" name="Uber Eats · предварительный прогноз ETA" processRef="Process_UberEatsETD"/>
+  </bpmn:collaboration>
+  <bpmndi:BPMNDiagram id="Diagram_ETD">
+    <bpmndi:BPMNPlane id="Plane_ETD" bpmnElement="Collaboration_ETD">
+      <bpmndi:BPMNShape id="Shape_Participant_UberEats" bpmnElement="Participant_UberEats" isHorizontal="true">
+        <dc:Bounds x="60" y="145" width="3070" height="1370"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Customer" bpmnElement="Lane_Customer" isHorizontal="true">
+        <dc:Bounds x="60" y="145" width="3070" height="240"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Online" bpmnElement="Lane_Online" isHorizontal="true">
+        <dc:Bounds x="60" y="385" width="3070" height="690"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Feedback" bpmnElement="Lane_Feedback" isHorizontal="true">
+        <dc:Bounds x="60" y="1075" width="3070" height="440"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_Browse" bpmnElement="Start_Browse">
+        <dc:Bounds x="198" y="213" width="64" height="64"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_RequestETA" bpmnElement="Task_RequestETA">
+        <dc:Bounds x="320" y="190" width="320" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ReceiveETA" bpmnElement="Task_ReceiveETA">
+        <dc:Bounds x="2500" y="190" width="220" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_DisplayETA" bpmnElement="Task_DisplayETA">
+        <dc:Bounds x="2760" y="190" width="230" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_ResultShown" bpmnElement="End_ResultShown">
+        <dc:Bounds x="3040" y="213" width="64" height="64"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ValidateRequest" bpmnElement="Task_ValidateRequest">
+        <dc:Bounds x="650" y="500" width="220" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_RequestValid" bpmnElement="Gateway_RequestValid">
+        <dc:Bounds x="920" y="505" width="100" height="100"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Clarify" bpmnElement="Task_Clarify">
+        <dc:Bounds x="690" y="750" width="260" height="100"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_RequestDeferred" bpmnElement="End_RequestDeferred">
+        <dc:Bounds x="1050" y="768" width="64" height="64"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_BuildFeatures" bpmnElement="Task_BuildFeatures">
+        <dc:Bounds x="1050" y="500" width="250" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_MLInference" bpmnElement="Task_MLInference">
+        <dc:Bounds x="1360" y="500" width="250" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_ModelQuality" bpmnElement="Gateway_ModelQuality">
+        <dc:Bounds x="1650" y="505" width="100" height="100"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_AcceptPrediction" bpmnElement="Task_AcceptPrediction">
+        <dc:Bounds x="1780" y="500" width="260" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Fallback" bpmnElement="Task_Fallback">
+        <dc:Bounds x="1780" y="760" width="290" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_FallbackOK" bpmnElement="Gateway_FallbackOK">
+        <dc:Bounds x="2110" y="765" width="100" height="100"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_FallbackWindow" bpmnElement="Task_FallbackWindow">
+        <dc:Bounds x="2230" y="685" width="250" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_NoEstimate" bpmnElement="Task_NoEstimate">
+        <dc:Bounds x="2230" y="900" width="250" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Merge" bpmnElement="Gateway_Merge">
+        <dc:Bounds x="2480" y="505" width="100" height="100"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ReturnResult" bpmnElement="Task_ReturnResult">
+        <dc:Bounds x="2660" y="500" width="280" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_DeliveryCompleted" bpmnElement="Start_DeliveryCompleted">
+        <dc:Bounds x="198" y="1268" width="64" height="64"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_LinkPredictionActual" bpmnElement="Task_LinkPredictionActual">
+        <dc:Bounds x="330" y="1245" width="260" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_LabelAvailable" bpmnElement="Gateway_LabelAvailable">
+        <dc:Bounds x="640" y="1250" width="100" height="100"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_CreateLabel" bpmnElement="Task_CreateLabel">
+        <dc:Bounds x="790" y="1245" width="230" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_PublishLabel" bpmnElement="Task_PublishLabel">
+        <dc:Bounds x="1070" y="1245" width="230" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_UpdateQuality" bpmnElement="Task_UpdateQuality">
+        <dc:Bounds x="1350" y="1245" width="300" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_QualitySignal" bpmnElement="End_QualitySignal">
+        <dc:Bounds x="1720" y="1268" width="64" height="64"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_SkipLabel" bpmnElement="Task_SkipLabel">
+        <dc:Bounds x="790" y="1400" width="250" height="100"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_LabelSkipped" bpmnElement="End_LabelSkipped">
+        <dc:Bounds x="1110" y="1418" width="64" height="64"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Flow_01" bpmnElement="Flow_01">
+        <di:waypoint x="262" y="245"/>
+        <di:waypoint x="320" y="245"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_02" bpmnElement="Flow_02">
+        <di:waypoint x="640" y="245"/>
+        <di:waypoint x="620" y="245"/>
+        <di:waypoint x="620" y="555"/>
+        <di:waypoint x="650" y="555"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_03" bpmnElement="Flow_03">
+        <di:waypoint x="870" y="555"/>
+        <di:waypoint x="920" y="555"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_04" bpmnElement="Flow_04">
+        <di:waypoint x="1020" y="555"/>
+        <di:waypoint x="1050" y="555"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_05" bpmnElement="Flow_05">
+        <di:waypoint x="970" y="605"/>
+        <di:waypoint x="970" y="700"/>
+        <di:waypoint x="820" y="700"/>
+        <di:waypoint x="820" y="750"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_06" bpmnElement="Flow_06">
+        <di:waypoint x="950" y="800"/>
+        <di:waypoint x="1050" y="800"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_07" bpmnElement="Flow_07">
+        <di:waypoint x="1300" y="555"/>
+        <di:waypoint x="1360" y="555"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_08" bpmnElement="Flow_08">
+        <di:waypoint x="1610" y="555"/>
+        <di:waypoint x="1650" y="555"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_09" bpmnElement="Flow_09">
+        <di:waypoint x="1700" y="555"/>
+        <di:waypoint x="1780" y="555"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_10" bpmnElement="Flow_10">
+        <di:waypoint x="1650" y="605"/>
+        <di:waypoint x="1650" y="815"/>
+        <di:waypoint x="1780" y="815"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_11" bpmnElement="Flow_11">
+        <di:waypoint x="2040" y="555"/>
+        <di:waypoint x="2480" y="555"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_12" bpmnElement="Flow_12">
+        <di:waypoint x="2070" y="815"/>
+        <di:waypoint x="2110" y="815"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_13" bpmnElement="Flow_13">
+        <di:waypoint x="2160" y="765"/>
+        <di:waypoint x="2160" y="740"/>
+        <di:waypoint x="2230" y="740"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_14" bpmnElement="Flow_14">
+        <di:waypoint x="2160" y="865"/>
+        <di:waypoint x="2160" y="955"/>
+        <di:waypoint x="2230" y="955"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_15" bpmnElement="Flow_15">
+        <di:waypoint x="2480" y="740"/>
+        <di:waypoint x="2530" y="740"/>
+        <di:waypoint x="2530" y="605"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_16" bpmnElement="Flow_16">
+        <di:waypoint x="2480" y="955"/>
+        <di:waypoint x="2530" y="955"/>
+        <di:waypoint x="2530" y="605"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_17" bpmnElement="Flow_17">
+        <di:waypoint x="2580" y="555"/>
+        <di:waypoint x="2660" y="555"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_18" bpmnElement="Flow_18">
+        <di:waypoint x="2940" y="555"/>
+        <di:waypoint x="2980" y="555"/>
+        <di:waypoint x="2980" y="245"/>
+        <di:waypoint x="2720" y="245"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_19" bpmnElement="Flow_19">
+        <di:waypoint x="2720" y="245"/>
+        <di:waypoint x="2760" y="245"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_20" bpmnElement="Flow_20">
+        <di:waypoint x="2990" y="245"/>
+        <di:waypoint x="3040" y="245"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_21" bpmnElement="Flow_21">
+        <di:waypoint x="262" y="1300"/>
+        <di:waypoint x="330" y="1300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_22" bpmnElement="Flow_22">
+        <di:waypoint x="590" y="1300"/>
+        <di:waypoint x="640" y="1300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_23" bpmnElement="Flow_23">
+        <di:waypoint x="740" y="1300"/>
+        <di:waypoint x="790" y="1300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_24" bpmnElement="Flow_24">
+        <di:waypoint x="690" y="1350"/>
+        <di:waypoint x="690" y="1450"/>
+        <di:waypoint x="790" y="1450"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_25" bpmnElement="Flow_25">
+        <di:waypoint x="1020" y="1300"/>
+        <di:waypoint x="1070" y="1300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_26" bpmnElement="Flow_26">
+        <di:waypoint x="1300" y="1300"/>
+        <di:waypoint x="1350" y="1300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_27" bpmnElement="Flow_27">
+        <di:waypoint x="1650" y="1300"/>
+        <di:waypoint x="1720" y="1300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_28" bpmnElement="Flow_28">
+        <di:waypoint x="1040" y="1450"/>
+        <di:waypoint x="1110" y="1450"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

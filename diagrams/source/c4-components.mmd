@@ -1,0 +1,28 @@
+flowchart LR
+  feature_api["Feature Aggregator<br/>feature vector + schema"]
+  registry["Model Registry & Deployment<br/>manifest + model artifact"]
+  api["ETA Request API & Orchestrator<br/>ответ бизнес-процессу"]
+  bus["Event Bus / Log<br/>prediction_id + metadata"]
+
+  subgraph ml["C4 Level 3 · Components внутри ETA Model Serving"]
+    direction LR
+    contract["Inference API<br/>проверка schema и request_id"]
+    adapter["Feature Adapter<br/>типы · defaults · missing values"]
+    resolver["Model Version Resolver<br/>active / last-known-good"]
+    runtime["GBDT Runtime<br/>загрузка версии · ETA score"]
+    calibrator["Prediction Calibrator<br/>P50 / P80 · ширина интервала"]
+    response["Response Composer<br/>ETA range · version · diagnostics"]
+    logger["Inference Logger<br/>prediction_id · latency · model tag"]
+    contract --> adapter --> runtime --> calibrator --> response --> logger
+    resolver -->|загруженная версия| runtime
+  end
+
+  feature_api -->|feature vector + schema| contract
+  registry -->|manifest + artifact| resolver
+  response -->|ETA + version| api
+  logger -->|prediction log| bus
+
+  classDef component fill:#f1eaff,stroke:#7652a8,color:#382456,stroke-width:1.6px;
+  classDef external fill:#f4f6f8,stroke:#718096,color:#243342,stroke-width:1.3px;
+  class contract,adapter,resolver,runtime,calibrator,response,logger component;
+  class feature_api,registry,api,bus external;

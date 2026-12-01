@@ -1,0 +1,46 @@
+flowchart TB
+  subgraph online["ONLINE · ответ пользователю"]
+    direction LR
+    api["ETA Request API & Orchestrator<br/>Go / Java · REST/gRPC<br/>Валидация · timeout · routing"]
+    features["Feature Aggregator<br/>Go / Java · gRPC<br/>Online + historical признаки"]
+    serving["ETA Model Serving<br/>Michelangelo serving<br/>GBDT / XGBoost inference"]
+    registry["Model Registry & Deployment<br/>Michelangelo<br/>Версии · offline validation"]
+    fallback["Fallback ETA Engine<br/>Предыдущая модель<br/>Затем rule-based estimate"]
+    store[("Online Feature Store<br/>Cassandra / Redis<br/>Агрегаты ресторана и рынка")]
+    api -->|запрос фичей| features
+    features -->|feature vector| serving
+    registry -->|модель + версия| serving
+    serving -->|P50 / P80 / version| api
+    api -->|timeout / низкое качество| fallback
+    store -->|чтение агрегатов| features
+  end
+
+  subgraph async["EVENTS, FEATURES И TRAINING · отложенный контур"]
+    direction LR
+    bus[("Event Bus<br/>Kafka<br/>Прогнозы и delivery events")]
+    stream["Feature Stream Processor<br/>Samza / Spark Streaming<br/>Near-real-time агрегаты"]
+    lake[("Historical Data Lake<br/>HDFS / object storage<br/>Снимки признаков · labels")]
+    training["Feedback & Training Pipeline<br/>Spark / batch jobs<br/>Prediction ↔ actual · метрики"]
+    bus -->|события для агрегатов| stream
+    stream -->|обновление агрегатов| store
+    bus -->|прогноз + факт| training
+    lake -->|dataset| training
+    training -->|одобренная новая версия| registry
+  end
+
+  app["Uber Eats Consumer App"] -->|запрос ETA| api
+  api -->|ETA / статус| app
+  sources["Внешние источники признаков<br/>Restaurant · Maps · Marketplace"] -->|оперативные данные| features
+  lifecycle["Order & Delivery Lifecycle"] -->|delivery events / actual| bus
+  api -->|prediction log| bus
+
+  classDef api fill:#e9f2ff,stroke:#2364aa,color:#123456,stroke-width:1.8px;
+  classDef ml fill:#f1eaff,stroke:#7652a8,color:#382456,stroke-width:1.8px;
+  classDef data fill:#e9f7f1,stroke:#2c8a65,color:#164b38,stroke-width:1.5px;
+  classDef fallback fill:#fff5e8,stroke:#b7791f,color:#5b3a10,stroke-width:1.6px;
+  classDef external fill:#f4f6f8,stroke:#718096,color:#243342,stroke-width:1.3px;
+  class api,features api;
+  class serving,registry ml;
+  class fallback fallback;
+  class store,bus,lake,stream,training data;
+  class app,sources,lifecycle external;
