@@ -1,0 +1,20 @@
+flowchart LR
+  customer["Клиент Uber Eats"] -->|выбирает ресторан| app["Uber Eats Consumer App<br/>Карточка ресторана"]
+  app -->|запрос ETA| etd
+  etd -->|ETA / статус| app
+
+  subgraph system["СИСТЕМА В РАССМОТРЕНИИ"]
+    etd["Uber Eats ETD Estimation System<br/>Предварительное время доставки"]
+  end
+
+  restaurant["Restaurant & Menu Service<br/>Меню · корзина · prep-time"] -->|признаки ресторана| etd
+  maps["Maps & Traffic Service<br/>Маршрут · дорожная обстановка"] -->|route ETA · traffic| etd
+  marketplace["Marketplace State Service<br/>Загрузка · доступность курьеров"] -->|supply · workload| etd
+  lifecycle["Order & Delivery Lifecycle<br/>События · фактические timestamps"] -->|события и фактическое время| etd
+
+  classDef person fill:#fff7e8,stroke:#b7791f,color:#4b3412,stroke-width:2px;
+  classDef core fill:#e9f2ff,stroke:#2364aa,color:#123456,stroke-width:2.5px;
+  classDef external fill:#f4f6f8,stroke:#718096,color:#243342,stroke-width:1.5px;
+  class customer person;
+  class etd core;
+  class app,restaurant,maps,marketplace,lifecycle external;
