@@ -4,8 +4,6 @@
 **Компания:** Uber Technologies Inc. / продукт Uber Eats.  
 **Процесс:** расчёт и показ клиенту предварительного ожидаемого времени доставки еды до оформления заказа (*Estimated Time of Delivery, ETD*).
 
-> **Статус архитектуры:** это учебная архитектурная реконструкция, а не официальная схема Uber. Подтверждённые открытыми источниками факты отделены от проектных допущений. Конкретные внутренние сервисы, протоколы, пороги и границы контейнеров ниже не выдаются за раскрытую Uber реализацию.
-
 ## 1. Компания, процесс и границы работы
 
 Uber Eats показывает клиенту оценку времени, за которое ресторан приготовит заказ и курьер доставит его по указанному адресу. В выбранном процессе система получает запрос на предварительную оценку, собирает контекст о ресторане, корзине, маршруте и текущей загрузке, вызывает ML-модель, проверяет ответ и возвращает оценку в приложение.
@@ -193,80 +191,3 @@ Uber Eats показывает клиенту оценку времени, за 
 10. **Свежесть связи.** В реконструкции прогноз считается пригодным для связи с заказом, только если он сделан непосредственно перед оформлением (не более чем за 2 минуты). Более старая запись требует обновления ETA либо исключается из обучающей пары. Это допущение снижает рассогласование между временем признаков и фактическим стартом доставки.
 11. **Качество и публикация.** MAE, bias, P80 coverage и fallback rate предложены как метрики процесса; правила promotion/rollback модели показаны как желаемый MLOps-контур, а не как раскрытый Uber регламент.
 12. **Обучение.** Завершённые заказы дают фактические временные метки; отменённые, незавершённые и не связавшиеся с prediction_id заказы не создают обучающую метку в этой модели.
-
-## 9. Что основано на источниках, а что придумано в работе
-
-### Подтверждено открытыми источниками
-
-- Uber Eats использовал ML-модели для прогнозирования приготовления и доставки до оформления заказа и на следующих этапах доставки.
-- В опубликованном примере Uber Eats ETD описаны GBDT regression models и признаки из запроса, истории и near-real-time агрегатов.
-- Публикация Uber описывает serving model containers и вызов моделей микросервисами по сети.
-- В статье о Michelangelo перечислены HDFS, Spark, Samza, Cassandra, Kafka и другие технологии платформы.
-- В статье 2018 года Uber сообщает о развитии feature store, low-latency prediction service и инструментов мониторинга/обучения.
-
-### Самостоятельная реконструкция автора
-
-Самостоятельно придуманы и согласованы между тремя представлениями: точные границы выбранного процесса; три lane BPMN; структура C4 Context; декомпозиция на контейнеры; API/Feature Aggregator/Fallback Engine; состав и связи контейнеров; компоненты ETA Model Serving; P50/P80-контракт и threshold; timeout и fallback; связь prediction_id с order_id; target, метрики и правила включения/исключения обучающих примеров. Ни одна схема не копирует опубликованную архитектурную диаграмму Uber.
-
-## 10. Файлы и как открыть проект
-
-```text
-uber-eats-etd-architecture/
-├── README.md
-├── docs/
-│   ├── assumptions.md
-│   └── model-contract.md
-├── diagrams/
-│   ├── source/
-│   │   ├── bpmn-etd.bpmn
-│   │   ├── c4-context.mmd
-│   │   ├── c4-containers.mmd
-│   │   └── c4-components.mmd
-│   └── images/
-│       ├── bpmn-etd.svg / .png
-│       ├── c4-context.svg / .png
-│       ├── c4-containers.svg / .png
-│       └── c4-components.svg / .png
-├── requirements.txt
-└── render_diagrams.py
-```
-
-- **BPMN:** откройте `diagrams/source/bpmn-etd.bpmn` в Camunda Modeler или bpmn.io. BPMN-файл содержит элементы BPMN 2.0 и координаты диаграммы (BPMN DI).
-- **C4:** откройте соответствующий `.mmd` в GitHub (Mermaid preview) или вставьте исходник в Mermaid Live Editor. Картинки `.png` и `.svg` лежат рядом.
-- **Изображения:** SVG — основной вариант для чтения и увеличения; PNG пригодны для быстрого просмотра и вставки в отчёт. Для схемы BPMN и каждой C4-диаграммы рядом лежат обе версии.
-- **Пересборка PNG/SVG-превью и BPMN DI:** выполните `python render_diagrams.py` из корня проекта. Нужны Python, `cairosvg` и DejaVu Sans. Координаты и оформление превью заданы в этом скрипте; Mermaid-файлы — отдельные редактируемые исходники с теми же компонентами и связями. Если менять Mermaid-исходник, обновите превью через Mermaid Live Editor либо синхронизируйте изменения с `render_diagrams.py`.
-
-## 11. Источники
-
-1. **Uber Engineering.** Jeremy Hermann, Mike Del Balso. *Meet Michelangelo: Uber’s Machine Learning Platform*. 5 сентября 2017. Описание Uber Eats ETD-модели, GBDT-регрессии, групп признаков, serving containers и технологического стека Michelangelo.  
-   https://www.uber.com/gb/en/blog/michelangelo-machine-learning-platform/
-2. **Uber Engineering.** Mike Del Balso, Jeremy Hermann. *Scaling Machine Learning at Uber with Michelangelo*. 2 ноября 2018. Описание развития Michelangelo, feature store, low-latency serving и кейса Uber Eats.  
-   https://www.uber.com/ae/en/blog/scaling-michelangelo/
-3. **InfoQ.** Zi Wang. *Predicting Time to Cook, Arrive, and Deliver at Uber Eats*. 20 ноября 2019. Дополнительный материал о стадиях доставки и роли временных прогнозов в Uber Eats.  
-   https://www.infoq.com/articles/uber-eats-time-predictions/
-4. **Camunda.** BPMN examples — справочник по элементам и примерам BPMN.  
-   https://camunda.com/bpmn/examples/
-5. **C4 Model.** Официальное описание уровней Context, Containers и Components.  
-   https://c4model.com/
-
----
-
-## Как опубликовать в GitHub
-
-1. Создайте новый репозиторий GitHub с видимостью **Public**.
-2. Загрузите в него всё содержимое этой папки, сохранив структуру каталогов.
-3. Убедитесь, что в корне репозитория находится `README.md`, а папки `diagrams/source` и `diagrams/images` загружены полностью.
-4. Откройте опубликованный `README.md` и проверьте, что изображения отображаются, а ссылки на исходники открываются.
-
-Через Git CLI после перехода в папку проекта:
-
-```bash
-git init
-git add .
-git commit -m "Add Uber Eats ETD architecture assignment"
-git branch -M main
-git remote add origin https://github.com/<your-username>/uber-eats-etd-architecture.git
-git push -u origin main
-```
-
-Перед отправкой преподавателю вставьте в форму сдачи ссылку на публичный репозиторий GitHub.
